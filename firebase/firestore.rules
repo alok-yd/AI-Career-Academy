@@ -11,6 +11,20 @@ service cloud.firestore {
       }
     }
 
+    // Server-only compiler quotas and private DSA test fixtures.
+    // Admin SDK routes can access these documents; browser clients cannot.
+    match /_privateCodeUsage/{documentId} {
+      allow read, write: if false;
+    }
+
+    match /_privateCodingProblems/{documentId} {
+      allow read, write: if false;
+    }
+
+    match /_privateAiUsage/{documentId} {
+      allow read, write: if false;
+    }
+
     match /communityPosts/{postId} {
       allow read: if signedIn();
       allow create: if signedIn()
