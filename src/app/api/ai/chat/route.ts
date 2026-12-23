@@ -1,19 +1,8 @@
-import { cert, getApps, initializeApp } from "firebase-admin/app";
-import { getAuth } from "firebase-admin/auth";
-import { FieldValue, getFirestore } from "firebase-admin/firestore";
+import { FieldValue } from "firebase-admin/firestore";
 import { NextRequest, NextResponse } from "next/server";
+import { getFirebaseAdminAuth, getFirebaseAdminFirestore } from "@/lib/firebase-admin";
 
 export const runtime = "nodejs";
-
-function adminAuth() {
-  if (!getApps().length) {
-    const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
-    if (!raw) throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON is not configured.");
-    const serviceAccount = JSON.parse(raw);
-    initializeApp({ credential: cert(serviceAccount) });
-  }
-  return getAuth();
-}
 
 export async function POST(request: NextRequest) {
   try {
@@ -21,12 +10,13 @@ export async function POST(request: NextRequest) {
     const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
     if (!token) return NextResponse.json({ error: "Sign in to use AI features." }, { status: 401 });
 
-    const decoded = await adminAuth().verifyIdToken(token);
+    const decoded = await getFirebaseAdminAuth().verifyIdToken(token);
 
     // Server-owned daily cap protects the shared Gemini key from runaway usage.
     const day = new Date().toISOString().slice(0, 10);
-    const usageRef = getFirestore().collection("_privateAiUsage").doc(`${decoded.uid}_${day}`);
-    const withinQuota = await getFirestore().runTransaction(async transaction => {
+    const adminDb = getFirebaseAdminFirestore();
+    const usageRef = adminDb.collection("_privateAiUsage").doc(`${decoded.uid}_${day}`);
+    const withinQuota = await adminDb.runTransaction(async transaction => {
       const snapshot = await transaction.get(usageRef);
       const used = Number(snapshot.data()?.requests || 0);
       if (used >= 50) return false;
@@ -89,7 +79,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ text, model });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unexpected AI service error.";
-    const status = message.includes("Firebase") || message.includes("service account") ? 503 : 500;
+    const status = message.includes("Firebase Admin") || message.includes("Firebase service account") ? 503 : 500;
     return NextResponse.json({ error: message }, { status });
   }
 }
