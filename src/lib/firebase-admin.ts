@@ -2,44 +2,63 @@ import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 
-/**
- * Resolve Firebase Admin credentials from the hosting provider's server-only
- * environment. Raw JSON is easiest to inspect; Base64 is useful when the
- * provider's environment editor makes multiline values awkward.
- */
+function decodeBase64(value: string): string {
+  try {
+    return Buffer.from(value.replace(/\s/g, ""), "base64").toString("utf8").replace(/^\uFEFF/, "").trim();
+  } catch {
+    return "";
+  }
+}
+
+function parseCredentialObject(value: string): Record<string, unknown> | null {
+  try {
+    let parsed: unknown = JSON.parse(value);
+    // Also tolerate a JSON document that was accidentally JSON-stringified.
+    if (typeof parsed === "string") parsed = JSON.parse(parsed);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    return parsed as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
 function readServiceAccount(): Record<string, unknown> {
   const rawJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim();
-  const base64Json = process.env.FIREBASE_SERVICE_ACCOUNT_BASE64?.trim();
+  const base64Value = process.env.FIREBASE_SERVICE_ACCOUNT_BASE64?.trim();
 
-  let source = rawJson;
-  if (!source && base64Json) {
-    try {
-      source = Buffer.from(base64Json, "base64").toString("utf8");
-    } catch {
-      throw new Error("FIREBASE_SERVICE_ACCOUNT_BASE64 could not be decoded. Encode the downloaded service-account JSON file as Base64.");
-    }
-  }
-
-  if (!source) {
+  if (!rawJson && !base64Value) {
     throw new Error(
       "Firebase Admin credentials are missing. Add FIREBASE_SERVICE_ACCOUNT_JSON or FIREBASE_SERVICE_ACCOUNT_BASE64 to the Render web service environment."
     );
   }
 
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(source);
-  } catch {
+  // Try every provided value. In particular, autodetect Base64 pasted into
+  // FIREBASE_SERVICE_ACCOUNT_JSON so an older/misnamed Render variable does
+  // not mask a correctly supplied Base64 variable.
+  const candidates: string[] = [];
+  if (rawJson) {
+    candidates.push(rawJson);
+    const decodedRaw = decodeBase64(rawJson);
+    if (decodedRaw) candidates.push(decodedRaw);
+  }
+  if (base64Value) {
+    candidates.push(base64Value);
+    const decodedBase64 = decodeBase64(base64Value);
+    if (decodedBase64) candidates.push(decodedBase64);
+  }
+
+  let account: Record<string, unknown> | null = null;
+  for (const candidate of candidates) {
+    account = parseCredentialObject(candidate);
+    if (account) break;
+  }
+
+  if (!account) {
     throw new Error(
-      "Firebase Admin credentials are not valid JSON. Use the complete downloaded Firebase service-account JSON file; do not add extra quotes around it."
+      "Firebase Admin credentials could not be parsed. Set FIREBASE_SERVICE_ACCOUNT_JSON to the complete downloaded JSON file, or set FIREBASE_SERVICE_ACCOUNT_BASE64 to its Base64 encoding. Do not use the Firebase Web App config."
     );
   }
 
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new Error("Firebase Admin service-account JSON must be a JSON object.");
-  }
-
-  const account = parsed as Record<string, unknown>;
   const projectId = account.project_id ?? account.projectId;
   const clientEmail = account.client_email ?? account.clientEmail;
   const privateKey = account.private_key ?? account.privateKey;
@@ -53,11 +72,11 @@ function readServiceAccount(): Record<string, unknown> {
     !privateKey
   ) {
     throw new Error(
-      "Firebase Admin service-account JSON is missing project_id, client_email or private_key. Download a fresh Admin SDK key from Firebase Console."
+      "Firebase Admin credential is valid JSON but is not a service-account key. It must contain project_id, client_email and private_key. Download it from Firebase Console → Project settings → Service accounts."
     );
   }
 
-  // Render and other hosts may store JSON newlines as the two characters \n.
+  // Render may store private-key line breaks as the two characters backslash+n.
   return {
     ...account,
     project_id: projectId,
