@@ -185,9 +185,9 @@ export default function CodingStudio({ user, initialRole, previousReviews, onSav
   useEffect(() => {
     if (!liveCoach || !selectedLanguage || code.trim().length < 55 || busy || loading) return;
     if (code === lastLiveCodeRef.current) return;
+    const nextCoachDelay = Math.max(4500, 12000 - Math.max(0, Date.now() - lastLiveAtRef.current));
     const timer = window.setTimeout(async () => {
       const now = Date.now();
-      if (now - lastLiveAtRef.current < 12000) return;
       lastLiveAtRef.current = now;
       lastLiveCodeRef.current = code;
       const sequence = ++liveSequenceRef.current;
@@ -204,7 +204,7 @@ export default function CodingStudio({ user, initialRole, previousReviews, onSav
       } finally {
         if (sequence === liveSequenceRef.current) setLiveBusy(false);
       }
-    }, 4500);
+    }, nextCoachDelay);
     return () => window.clearTimeout(timer);
   }, [askAi, busy, code, liveCoach, loading, mode, problem, selectedLanguage]);
 
