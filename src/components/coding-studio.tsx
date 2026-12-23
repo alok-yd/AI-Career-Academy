@@ -182,7 +182,7 @@ export default function CodingStudio({ user, initialRole, previousReviews, onSav
   }, [token]);
 
   useEffect(() => {
-    if (!liveCoach || mode !== "dsa" || !problem || code.trim().length < 55 || busy || loading) return;
+    if (!liveCoach || !selectedLanguage || code.trim().length < 55 || busy || loading) return;
     if (code === lastLiveCodeRef.current) return;
     const timer = window.setTimeout(async () => {
       const now = Date.now();
@@ -195,7 +195,7 @@ export default function CodingStudio({ user, initialRole, previousReviews, onSav
         const note = await askAi(
           "live coding mentor",
           "Review the learner's current code snapshot while they are practising. Return at most three concise, concrete observations: likely syntax/logic mistakes, a bug risk, or a complexity concern. Do not give away the whole solution unless there is a clear blocker. Do not claim code was compiled or executed. If there is no clear issue, say the code looks structurally reasonable and name one thing to verify.",
-          "Problem: " + problem.title + "\nDescription: " + problem.description + "\nLanguage: " + (selectedLanguage?.name || "unknown") + "\nCurrent code:\n" + code,
+          "Practice mode: " + mode + "\nProblem: " + (mode === "dsa" && problem ? problem.title + "\n" + problem.description : "Free coding playground — inspect this program for likely bugs.") + "\nLanguage: " + (selectedLanguage?.name || "unknown") + "\nCurrent code:\n" + code,
         );
         if (sequence === liveSequenceRef.current) setLiveNote(note);
       } catch (caught) {
@@ -205,7 +205,26 @@ export default function CodingStudio({ user, initialRole, previousReviews, onSav
       }
     }, 4500);
     return () => window.clearTimeout(timer);
-  }, [askAi, busy, code, liveCoach, loading, mode, problem, selectedLanguage?.name]);
+  }, [askAi, busy, code, liveCoach, loading, mode, problem, selectedLanguage]);
+
+  const switchMode = (nextMode: "dsa" | "playground") => {
+    if (nextMode === mode) return;
+    if (languageId !== null && mode === "dsa") {
+      setCodeByLanguage(previous => ({ ...previous, [String(languageId)]: code }));
+    }
+    if (nextMode === "playground") {
+      setCode(starterForLanguage(selectedLanguage?.name || "Python", null));
+      setStdin("");
+    } else {
+      setCode(codeByLanguage[String(languageId)] || starterForLanguage(selectedLanguage?.name || "Python", problem));
+      setStdin(problem?.examples?.[0]?.input || "");
+    }
+    setRunResult(null);
+    setJudgeResult(null);
+    setAiReview("");
+    setLiveNote("");
+    setMode(nextMode);
+  };
 
   const changeProblem = (nextProblem: Problem) => {
     setProblem(nextProblem);
@@ -273,8 +292,9 @@ export default function CodingStudio({ user, initialRole, previousReviews, onSav
         "Do not claim you compiled or executed the code unless the execution results explicitly show it.",
         "Do not invent requirements not present in the problem statement.",
       ].join("\n");
-      const context = "Problem: " + (problem?.title || "Free coding playground")
-        + "\nStatement: " + (problem?.description || "No fixed problem.")
+      const context = "Practice mode: " + mode
+        + "\nProblem: " + (mode === "dsa" ? (problem?.title || "DSA practice") : "Free coding playground")
+        + "\nStatement: " + (mode === "dsa" ? (problem?.description || "No fixed problem.") : "Review this code as a standalone program.")
         + "\nInput format: " + (problem?.inputFormat || "Standard input")
         + "\nOutput format: " + (problem?.outputFormat || "Standard output")
         + "\nLanguage: " + (selectedLanguage?.name || "unknown")
@@ -286,6 +306,17 @@ export default function CodingStudio({ user, initialRole, previousReviews, onSav
         }))) : "Not submitted");
       const feedback = await askAi("coding reviewer", prompt, context);
       setAiReview(feedback);
+      if (!automatic) {
+        await onSaveSubmission({
+          type: mode === "dsa" ? "dsa" : "playground",
+          problemId: mode === "dsa" ? (problem?.id || "") : "",
+          problemTitle: mode === "dsa" ? (problem?.title || "DSA code review") : "Free coding playground review",
+          language: selectedLanguage?.name || "",
+          feedback,
+          code,
+          createdAt: new Date().toISOString(),
+        });
+      }
       if (automatic && result) {
         await onSaveSubmission({
           type: "dsa",
@@ -429,8 +460,8 @@ export default function CodingStudio({ user, initialRole, previousReviews, onSav
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-2">
         <div className="flex gap-1">
-          <button type="button" onClick={() => setMode("dsa")} className={buttonBase + " " + (mode === "dsa" ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-slate-50")}><Flame size={14}/> DSA practice</button>
-          <button type="button" onClick={() => setMode("playground")} className={buttonBase + " " + (mode === "playground" ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-slate-50")}><Code2 size={14}/> Code playground</button>
+          <button type="button" onClick={() => switchMode("dsa")} className={buttonBase + " " + (mode === "dsa" ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-slate-50")}><Flame size={14}/> DSA practice</button>
+          <button type="button" onClick={() => switchMode("playground")} className={buttonBase + " " + (mode === "playground" ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-slate-50")}><Code2 size={14}/> Code playground</button>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-2 rounded-lg bg-slate-50 px-2.5 py-2 text-[10px] font-semibold text-slate-600"><input type="checkbox" checked={liveCoach} onChange={event => setLiveCoach(event.target.checked)} className="h-3.5 w-3.5 accent-indigo-600"/><Sparkles size={13} className="text-indigo-600"/> Live AI coach</label>
