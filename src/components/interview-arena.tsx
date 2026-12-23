@@ -231,6 +231,7 @@ export default function InterviewArena(props: Props) {
       const recognition = recognitionRef.current;
       recognitionRef.current = null;
       if (recognition) { try { recognition.stop(); } catch { /* ignore */ } }
+      if (recorderRef.current?.state === "recording") { try { recorderRef.current.stop(); } catch { /* ignore */ } }
       cameraStreamRef.current?.getTracks().forEach(track => track.stop());
       audioStreamRef.current?.getTracks().forEach(track => track.stop());
       if (audioContextRef.current && audioContextRef.current.state !== "closed") {
@@ -488,7 +489,7 @@ export default function InterviewArena(props: Props) {
     try {
       const visualFrames = visualConsent ? visualSamplesRef.current.slice(0, 3) : [];
       const audioBlob = audioConsent && !audioTooLargeRef.current && audioChunksRef.current.length
-        ? new Blob(audioChunksRef.current, { type: recordedAudioMimeRef.current })
+        ? new Blob(audioChunksRef.current, { type: recordedAudioMimeRef.current.split(";")[0] || "audio/webm" })
         : null;
       const audioReviewData = audioBlob && audioBlob.size <= 5 * 1024 * 1024
         ? await blobToDataUrl(audioBlob)
