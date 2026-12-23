@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { User } from "firebase/auth";
+import type { FormEvent } from "react";
 import {
   Activity, ArrowLeft, Camera, CameraOff, CheckCircle2, ChevronRight,
   Clock3, Eye, Lightbulb, Mic, MicOff, PhoneOff, Play, Send,
@@ -17,6 +18,15 @@ type Turn = {
 };
 
 type SessionRecord = Record<string, unknown>;
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Could not prepare the audio review."));
+    reader.onerror = () => reject(new Error("Could not read the recorded audio."));
+    reader.readAsDataURL(blob);
+  });
+}
 
 type Props = {
   user: User;
@@ -96,6 +106,7 @@ export default function InterviewArena(props: Props) {
   const [companyStyle, setCompanyStyle] = useState("Product company");
   const [jobDescription, setJobDescription] = useState("");
   const [visualConsent, setVisualConsent] = useState(false);
+  const [audioConsent, setAudioConsent] = useState(false);
   const [cameraOn, setCameraOn] = useState(false);
   const [micOn, setMicOn] = useState(false);
   const [voiceOn, setVoiceOn] = useState(true);
@@ -117,6 +128,11 @@ export default function InterviewArena(props: Props) {
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const recognitionRef = useRef<RecognitionInstance | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const recordedAudioMimeRef = useRef("audio/webm");
+  const recordedAudioBytesRef = useRef(0);
+  const audioTooLargeRef = useRef(false);
   const sessionStartRef = useRef(0);
   const micStartRef = useRef(0);
   const micActiveMsRef = useRef(0);
@@ -395,7 +411,7 @@ export default function InterviewArena(props: Props) {
     visualMarksRef.current.push(mark);
   }
 
-  const submitAnswer = async (event: React.FormEvent) => {
+  const submitAnswer = async (event: FormEvent) => {
     event.preventDefault();
     const answer = answerDraft.trim();
     if (!answer || loading) return;
@@ -437,17 +453,17 @@ export default function InterviewArena(props: Props) {
       const visualFrames = visualConsent ? visualSamplesRef.current.slice(0, 3) : [];
       const voiceMetrics = {
         answerWords,
-        estimatedWordsPerMinute: speechWpm,
+        estimatedWordsPerMinute: finalWpm,
         fillerWordCount: fillerCount,
         microphoneActiveSeconds: Math.round(micActiveMsRef.current / 1000),
-        averageRelativeMicLevel: averageMicLevel,
+        averageRelativeMicLevel: finalAverageLevel,
         note: "Estimated from browser speech transcript and local microphone level sampling; not a clinical or personality assessment.",
       };
       const prompt = [
         "You are an expert interview coach. Evaluate this practice interview using the candidate's answers as evidence.",
         "Be specific, constructive and fair. Do not invent achievements or details.",
         "Return these sections with clear headings: Overall assessment, Score out of 100 with rationale, Answer quality, Technical accuracy, Structure (STAR/clear reasoning), Communication clarity, Strengths, Improvement priorities, Example of how to improve one answer, Three actions for the next practice.",
-        "Treat the microphone metrics as approximate delivery cues, not proof of ability.",
+        "Treat transcript and microphone metrics as approximate delivery cues, not proof of ability.",\n        "If a recorded audio sample is included, add a Voice delivery observations section. Describe only audible and actionable cues such as clarity of articulation, speaking pace, pause use and volume consistency. Do not infer emotion, confidence, honesty, personality, identity, health, age, ethnicity or other sensitive traits. Do not judge or rank accent.",
         "If camera stills are included, add a section called Visual presentation observations. Comment only on directly observable, non-sensitive presentation factors such as whether the face and upper body are in frame, camera framing, visible posture alignment and background distractions.",
         "Do NOT infer confidence, honesty, intelligence, personality, emotion, gender, age, ethnicity, disability, health, or any protected/sensitive trait from appearance or voice. Do not judge attractiveness. Do not make a hiring recommendation.",
         "Still frames cannot establish eye contact or movement over time; explicitly say when evidence is insufficient rather than guessing.",
@@ -619,7 +635,7 @@ export default function InterviewArena(props: Props) {
                 </div>
               </div>
               {micOn && <div className="mt-3 flex items-center gap-3"><span className="text-[10px] font-semibold text-slate-500">Mic input</span><div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: micLevel + "%" }}/></div><span className="w-8 text-right font-mono text-[10px] text-slate-500">{micLevel}%</span></div>}
-              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-muted"><span className="inline-flex items-center gap-1"><ShieldCheck size={12}/> Media is opt-in</span><span>Mic is transcribed in-browser; raw audio is not recorded or saved by this app.</span></div>
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-muted"><span className="inline-flex items-center gap-1"><ShieldCheck size={12}/> Media is opt-in</span><span>Speech is transcribed in-browser. Raw audio is sent only when you separately enable voice review; it is not saved in Academy history.</span></div>
             </div>
 
             <div className="grid grid-cols-3 gap-3">
@@ -667,7 +683,7 @@ export default function InterviewArena(props: Props) {
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="rounded-xl bg-indigo-50 p-3"><div className="text-[10px] font-semibold text-indigo-700">Estimated speaking pace</div><div className="mt-1 text-lg font-extrabold text-indigo-950">{speechWpm || "—"} WPM</div></div>
             <div className="rounded-xl bg-amber-50 p-3"><div className="text-[10px] font-semibold text-amber-700">Filler words detected</div><div className="mt-1 text-lg font-extrabold text-amber-950">{fillerCount}</div></div>
-            <div className="rounded-xl bg-emerald-50 p-3"><div className="text-[10px] font-semibold text-emerald-700">Visual review</div><div className="mt-1 text-lg font-extrabold text-emerald-950">{visualConsent && visualMarksRef.current.length ? "Included" : "Not included"}</div></div>
+            <div className="rounded-xl bg-emerald-50 p-3"><div className="text-[10px] font-semibold text-emerald-700">Visual review</div><div className="mt-1 text-lg font-extrabold text-emerald-950">{visualConsent && visualMarksRef.current.length ? "Included" : "Not included"}</div></div>\n            <div className="rounded-xl bg-violet-50 p-3"><div className="text-[10px] font-semibold text-violet-700">Audio review</div><div className="mt-1 text-lg font-extrabold text-violet-950">{audioConsent ? "Opted in" : "Not included"}</div></div>
           </div>
           <div className="whitespace-pre-wrap rounded-2xl bg-slate-50 p-4 text-xs leading-6 text-slate-700">{report || (loading ? "Preparing your feedback..." : "No report available yet.")}</div>
           {savedSession && <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700"><CheckCircle2 size={15}/> Session saved to your practice history.</div>}
