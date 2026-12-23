@@ -1,74 +1,75 @@
-# Architecture — implementation blueprint
+# Architecture — Firebase-backed modular application
 
-## Delivery strategy
-
-Start as a modular monolith with strict module boundaries. Split services only after measurable scaling or team-ownership needs.
-
-## System shape
+## Current application shape
 
 ```text
-Next.js learner/admin applications
-        |
-FastAPI API boundary
-(auth · validation · rate limits · authorization)
-        |
-Domain modules
-(identity · careers · curriculum · learning · assessment
- practice · communication · interviews · resumes · jobs
- portfolio · productivity · analytics · notifications · community)
-        |
-AI orchestration gateway
-(supervisor · specialist agents · retrieval · tools · policies
- structured output validation · usage controls · evaluations)
-        |
-PostgreSQL + pgvector | object storage | Redis | provider adapters
+Next.js learner workspace
+  |-- Firebase Authentication (email/password + Google)
+  |-- Cloud Firestore (learner profiles, plans, progress, practice records)
+  |-- Firebase Storage (private resume and learner files)
+  |
+  |-- Next.js server routes
+       |-- Firebase Admin ID-token verification
+       |-- Gemini API gateway (server-side key only)
+       |-- Admin UID allowlist verification
+  |
+Optional FastAPI service foundation
+  |-- reserved for isolated execution, licensed integrations and heavier jobs
 ```
 
-## AI agents
+The initial connected MVP uses Firestore as its operational document store to keep Firebase identity and learner ownership consistent. A relational analytics store and pgvector retrieval layer can be introduced later when reporting/query needs justify them; they are not required for this client MVP.
 
-- Career Mentor (supervisor)
-- Tutor
-- Roadmap
-- Career discovery
-- Assessment
-- Project coach
-- English and communication
-- Interview
-- Resume
-- Resource discovery
-- Learning analytics
+## Product modules
 
-Every request must be authenticated, authorized, quota-checked and scoped to the minimum learner context required. Prompts and rubrics are versioned. Tool calls are allow-listed and validated. Record model, latency, token usage and cost metadata separately from learner skill evidence.
+- Identity and onboarding
+- Career catalogue and primary career goal
+- Roadmap, tasks and learning sessions
+- Learning Studio, notes and quizzes
+- Coding practice and AI feedback
+- Communication practice
+- Interview preparation and feedback
+- Project and portfolio records
+- Private resume/document storage
+- Job discovery links and application tracking
+- Course/resource directory and bookmarks
+- Planner, goals and focus timer
+- Community feed
+- Activity analytics
+- UID-gated administration entry
 
-## Data principles
+## Firebase data layout
 
-- PostgreSQL is the source of truth; UUID primary keys and UTC timestamps.
-- Row-level security and server-side authorization for learner-owned records.
-- Private object storage and short-lived signed URLs for documents.
-- Immutable assessment attempts; versioned roadmaps, prompts and rubrics.
-- Skill evidence records include source, rubric version, confidence and assessment date.
-- External job/course records retain provider, source URL and last-verified timestamp.
-- AI-generated resume suggestions never overwrite the user's original without approval.
+- `users/{uid}`: profile, preferences and onboarding status
+- `users/{uid}/{collection}/{documentId}`: learner-owned records
+- `communityPosts/{postId}`: authenticated learner discussion posts
+- `users/{uid}/...` in Cloud Storage: private learner documents
 
-## Security baseline
+Firestore and Storage rules compare the authenticated Firebase UID with the owner path. The client cannot assign admin roles. The admin route verifies tokens with Firebase Admin and checks a server environment allowlist.
 
-No secrets in client bundles. Use least-privilege service credentials, input validation, output validation, rate limits, audit logs for privileged actions, consent for voice recording, isolated code execution, retention/deletion workflows and tested backups. Admin content roles must not automatically access private resumes or interview recordings.
+## AI gateway
 
-## API conventions
+Each AI request:
+1. Requires an authenticated Firebase ID token.
+2. Is verified server-side using Firebase Admin.
+3. Receives only the prompt and limited context explicitly included by the client.
+4. Calls the configured Gemini model using a server-only API key.
+5. Returns validated text or a clear configuration/provider error.
 
-- Version REST endpoints under `/api/v1`.
-- Use consistent error envelopes and request IDs.
-- Use pagination for collections.
-- WebSocket or streaming responses only where interaction requires it.
-- Provider integrations are adapters; do not couple domain logic to a single vendor.
+Specialist modes include mentor, tutor, coding coach, communication coach, interview evaluator and resume reviewer. The current gateway is a stateless request/response MVP; versioned agent orchestration, retrieval, tool permissions, usage metering and evaluation datasets are future hardening tasks.
 
-## Initial implementation sequence
+## Security and privacy
 
-1. App shell and navigation.
-2. Authentication, profile and onboarding.
-3. Career/skill catalogue and diagnostic assessment.
-4. Curriculum, roadmap and learning progress.
-5. AI gateway and tutor/mentor.
-6. Practice rooms, communication and interview simulations.
-7. Resume, portfolio and opportunity integrations.
-8. Analytics, admin controls, security and production hardening.
+- Firebase web config is public client configuration; service account JSON and Gemini keys are server-only.
+- Firestore learner records are nested by UID and protected by Firestore Rules.
+- Storage objects are private and scoped to the same UID.
+- Resume files are not automatically parsed; the learner can paste text for analysis.
+- Community posts are authenticated and length-limited.
+- Admin verification uses the server-only `ADMIN_UIDS` allowlist.
+- Production still needs App Check, rate limits, monitoring, tested backup/export/deletion processes and an independent security review.
+
+## Known integration boundaries
+
+- Job portals and course providers are linked externally; no unlicensed scraping or live-feed claims.
+- Browser speech recognition depends on browser/device permission and availability.
+- Coding feedback is AI review only. Never run learner code inside the web server; production execution requires a separately isolated sandbox.
+- Real-time audio/video interviews, payment processing, college tenancy and full admin moderation require dedicated integrations and operational design.
