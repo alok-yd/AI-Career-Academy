@@ -57,7 +57,7 @@ function readServiceAccount(): Record<string, unknown> {
     );
   }
 
-  // Render and other hosts may store JSON newlines as the two characters \\n.
+  // Render and other hosts may store JSON newlines as the two characters \n.
   return {
     ...account,
     project_id: projectId,
@@ -72,7 +72,7 @@ export function getFirebaseAdminApp() {
 
   const serviceAccount = readServiceAccount();
   return initializeApp({
-    credential: cert(serviceAccount),
+    credential: cert(serviceAccount as Parameters<typeof cert>[0]),
     projectId: String(serviceAccount.project_id),
   });
 }
