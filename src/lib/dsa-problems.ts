@@ -16,6 +16,7 @@ export type DsaProblem = {
   outputFormat: string;
   examples: { input: string; output: string; explanation: string }[];
   starterCode: string;
+  starterLanguage?: string;
   testCases: DsaTestCase[];
 };
 
@@ -34,6 +35,8 @@ export const BUILT_IN_DSA_PROBLEMS: DsaProblem[] = [
       { input: "4\n2 7 11 15\n9", output: "0 1", explanation: "nums[0] + nums[1] = 2 + 7 = 9." },
       { input: "4\n3 2 4 8\n6", output: "1 2", explanation: "nums[1] + nums[2] = 2 + 4 = 6." },
     ],
+    starterLanguage: "Python",
+    starterLanguage: "Python",
     starterCode: "import sys\n\ndef two_sum(nums, target):\n    # TODO: implement an O(n) solution using a hash map\n    pass\n\ndef main():\n    data = list(map(int, sys.stdin.read().split()))\n    n = data[0]\n    nums = data[1:n + 1]\n    target = data[n + 1]\n    i, j = two_sum(nums, target)\n    print(min(i, j), max(i, j))\n\nif __name__ == '__main__':\n    main()\n",
     testCases: [
       { input: "4\n2 7 11 15\n9", expectedOutput: "0 1", hidden: false },
