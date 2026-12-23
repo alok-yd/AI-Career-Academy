@@ -136,6 +136,7 @@ export default function InterviewArena(props: Props) {
   const sessionStartRef = useRef(0);
   const micStartRef = useRef(0);
   const micActiveMsRef = useRef(0);
+  const speechWordsRef = useRef(0);
   const audioSamplesRef = useRef<number[]>([]);
   const visualSamplesRef = useRef<string[]>([]);
   const visualMarksRef = useRef<number[]>([]);
@@ -149,7 +150,7 @@ export default function InterviewArena(props: Props) {
   const answerText = candidateTurns.map(turn => turn.content).join(" ");
   const answerWords = answerText.trim() ? answerText.trim().split(/\s+/).length : 0;
   const activeMicMs = micActiveMs + (micOn ? Math.max(0, Date.now() - micStartRef.current) : 0);
-  const speechWpm = activeMicMs > 1000 ? Math.round(answerWords / (activeMicMs / 60000)) : 0;
+  const speechWpm = activeMicMs > 1000 ? Math.round(speechWordsRef.current / (activeMicMs / 60000)) : 0;
   const fillerCount = getFillerCount(answerText);
   const averageMicLevel = audioSamplesRef.current.length
     ? Math.round(audioSamplesRef.current.reduce((sum, value) => sum + value, 0) / audioSamplesRef.current.length * 100)
@@ -324,6 +325,7 @@ export default function InterviewArena(props: Props) {
     setElapsedSeconds(0);
     setMicActiveMs(0);
     micActiveMsRef.current = 0;
+    speechWordsRef.current = 0;
     micStartRef.current = 0;
     audioSamplesRef.current = [];
     audioChunksRef.current = [];
@@ -382,6 +384,7 @@ export default function InterviewArena(props: Props) {
         }
       }
 
+      const speechWordsBeforeSegment = speechWordsRef.current;
       const recognition = new SpeechRecognitionConstructor();
       recognition.continuous = true;
       recognition.interimResults = true;
@@ -391,7 +394,9 @@ export default function InterviewArena(props: Props) {
         for (let index = 0; index < event.results.length; index++) {
           combined += event.results[index][0].transcript + " ";
         }
-        setAnswerDraft(combined.trim());
+        const spokenText = combined.trim();
+        speechWordsRef.current = speechWordsBeforeSegment + (spokenText ? spokenText.split(/\\s+/).length : 0);
+        setAnswerDraft(spokenText);
       };
       recognition.onerror = () => setError("Speech recognition stopped. Check microphone permission or type your answer instead.");
       recognition.onend = () => {
@@ -506,7 +511,8 @@ export default function InterviewArena(props: Props) {
         : 0;
       const finalWpm = finalMicMs > 1000 ? Math.round(answerWords / (finalMicMs / 60000)) : 0;
       const voiceMetrics = {
-        answerWords,
+        spokenWordsDetected: speechWordsRef.current,
+        transcriptWords: answerWords,
         estimatedWordsPerMinute: finalWpm,
         fillerWordCount: fillerCount,
         microphoneActiveSeconds: Math.round(finalMicMs / 1000),
@@ -754,7 +760,7 @@ export default function InterviewArena(props: Props) {
           </div>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <div className="rounded-xl bg-indigo-50 p-3"><div className="text-[10px] font-semibold text-indigo-700">Estimated speaking pace</div><div className="mt-1 text-lg font-extrabold text-indigo-950">{speechWpm || "—"} WPM</div></div>
-            <div className="rounded-xl bg-amber-50 p-3"><div className="text-[10px] font-semibold text-amber-700">Filler words detected</div><div className="mt-1 text-lg font-extrabold text-amber-950">{fillerCount}</div></div>
+            <div className="rounded-xl bg-amber-50 p-3"><div className="text-[10px] font-semibold text-amber-700">Filler words in answers</div><div className="mt-1 text-lg font-extrabold text-amber-950">{fillerCount}</div></div>
             <div className="rounded-xl bg-emerald-50 p-3"><div className="text-[10px] font-semibold text-emerald-700">Visual review</div><div className="mt-1 text-lg font-extrabold text-emerald-950">{visualConsent && visualMarksRef.current.length ? "Included" : "Not included"}</div></div>
             <div className="rounded-xl bg-violet-50 p-3"><div className="text-[10px] font-semibold text-violet-700">Audio review</div><div className="mt-1 text-lg font-extrabold text-violet-950">{audioConsent ? "Opted in" : "Not included"}</div></div>
           </div>
