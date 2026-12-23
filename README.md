@@ -19,7 +19,10 @@ AI Career Academy is a career-readiness workspace for students, freshers, workin
 - First-run onboarding and career selection
 - Dashboard, career explorer and roadmap
 - Learning Studio, notes and quizzes
-- Practice room and AI code feedback
+- VS Code-style Monaco coding room with a live language catalogue from Judge0
+- Sandboxed multi-language compilation/execution through a server-side Judge0 adapter
+- Gemini live code observations, hints, corrected-program suggestions and code reviews
+- DSA library with Gemini-generated challenges, sample tests and server-held hidden tests
 - Communication practice and browser speech-to-text where supported
 - Interview practice with AI feedback
 - Project and portfolio tracking
@@ -31,7 +34,7 @@ AI Career Academy is a career-readiness workspace for students, freshers, workin
 - Learning and career analytics derived from saved activity
 - Profile preferences and account sign-out
 
-Some external provider integrations require the learner's own provider account/API access. Job/course links are discovery links, not a claim of a licensed live job feed. Code is reviewed by AI; this starter does not execute arbitrary code on the server.
+Some external provider integrations require the learner's own provider account/API access. Job/course links are discovery links, not a claim of a licensed live job feed. Source code is sent from the authenticated server route to the configured Judge0 sandbox; it is not executed inside the Next.js process.
 
 ## Setup
 
@@ -43,7 +46,8 @@ Some external provider integrations require the learner's own provider account/A
 6. Copy `.env.example` to `.env.local` and fill in the Firebase web configuration.
 7. Create a Firebase service account for server-side ID-token verification and put its JSON in `FIREBASE_SERVICE_ACCOUNT_JSON`. Keep it server-only.
 8. Create a Gemini API key and set `GEMINI_API_KEY` and a currently supported `GEMINI_MODEL`.
-9. Install and run:
+9. Configure the compiler provider using the server-only JUDGE0_API_URL and optional Judge0 auth/RapidAPI variables. See docs/coding-room-setup.md. The compiler is disabled until this is configured.
+10. Install and run:
 
 ```bash
 npm install
