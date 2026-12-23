@@ -5,7 +5,7 @@ export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
   try {
-    const token = (request.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "");
+    const token = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
     if (!token) return NextResponse.json({ admin: false }, { status: 401 });
 
     const decoded = await getFirebaseAdminAuth().verifyIdToken(token);
