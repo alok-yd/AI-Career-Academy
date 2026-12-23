@@ -346,7 +346,7 @@ export default function InterviewArena(props: Props) {
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
       audioStreamRef.current = stream;
       const AudioContextConstructor = window.AudioContext;
       if (AudioContextConstructor) {
@@ -394,6 +394,9 @@ export default function InterviewArena(props: Props) {
         setAnswerDraft(combined.trim());
       };
       recognition.onerror = () => setError("Speech recognition stopped. Check microphone permission or type your answer instead.");
+      recognition.onend = () => {
+        if (recognitionRef.current === recognition) void stopMic();
+      };
       recognitionRef.current = recognition;
       recognition.start();
       micStartRef.current = Date.now();
