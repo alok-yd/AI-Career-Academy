@@ -6,7 +6,7 @@
 | Career | Career catalogue, primary goal, career focus | Career taxonomy can be expanded by admins |
 | Roadmap | Milestones, progress state, learner tasks | AI-generated roadmap uses Gemini configuration |
 | Learning | Lesson catalogue, notes, quizzes, saved attempts | Curriculum content needs editorial review |
-| Practice | Coding prompt workspace and AI code review | Does not run arbitrary code; sandbox must be isolated |
+| Practice | Monaco/VS Code-style coding workspace, Judge0 multi-language execution, stdin/stdout terminal, Gemini live code observations and reviews, built-in and Gemini-generated DSA challenges with hidden-test judging | Requires a configured managed or self-hosted Judge0 endpoint; provider language list and quotas vary |
 | Communication | Speaking prompts, text reflection, speech-to-text where supported | Speech recognition depends on browser/device |
 | Interviews | Virtual interview room, adaptive one-question-at-a-time Gemini interviewer, browser speech-to-text and spoken questions, eight-round placement flow, opt-in mic audio review and up to three camera stills for visual presentation feedback, saved coaching reports | Browser speech/media support varies; media is sent only after consent; still images do not provide continuous body-language tracking or emotion/personality inference; true real-time duplex audio/video requires a separate Live API/media session integration |
 | Projects | Project records, links, status and evidence | GitHub OAuth is a separate integration |
