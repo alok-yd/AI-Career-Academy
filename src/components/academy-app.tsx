@@ -16,7 +16,7 @@ import {
   Menu, MessageCircle, Mic, Mic2, Play, Plus, Search, Send, Settings,
   ShieldCheck, Sparkles, Target, TrendingUp, Upload, Users, X, Zap
 } from "lucide-react";
-import { auth, firebaseConfigured, requireFirebase } from "@/lib/firebase";
+import { auth, firebaseConfigured, initializeFirebaseAnalytics, requireFirebase } from "@/lib/firebase";
 import {
   addCommunityPost, addItem, getProfile, listCommunityPosts, listItems,
   patchItem, saveProfile, type WorkspaceItem
@@ -308,6 +308,11 @@ export default function AcademyApp() {
     for (const [name, items] of pairs) next[name] = items as RecordItem[];
     setRecords(next);
     try { setCommunity(await listCommunityPosts() as Record<string, unknown>[]); } catch { setCommunity([]); }
+  }, []);
+
+  useEffect(() => {
+    // Firebase Analytics is optional, browser-only, and not used for sensitive learner content.
+    void initializeFirebaseAnalytics().catch(() => null);
   }, []);
 
   useEffect(() => {
