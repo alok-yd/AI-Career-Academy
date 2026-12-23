@@ -1,5 +1,6 @@
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
+import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { NextRequest, NextResponse } from "next/server";
 
 export const runtime = "nodejs";
@@ -21,6 +22,26 @@ export async function POST(request: NextRequest) {
     if (!token) return NextResponse.json({ error: "Sign in to use AI features." }, { status: 401 });
 
     const decoded = await adminAuth().verifyIdToken(token);
+
+    // Server-owned daily cap protects the shared Gemini key from runaway usage.
+    const day = new Date().toISOString().slice(0, 10);
+    const usageRef = getFirestore().collection("_privateAiUsage").doc(`${decoded.uid}_${day}`);
+    const withinQuota = await getFirestore().runTransaction(async transaction => {
+      const snapshot = await transaction.get(usageRef);
+      const used = Number(snapshot.data()?.requests || 0);
+      if (used >= 50) return false;
+      transaction.set(usageRef, {
+        uid: decoded.uid,
+        day,
+        requests: FieldValue.increment(1),
+        updatedAt: Date.now(),
+      }, { merge: true });
+      return true;
+    });
+    if (!withinQuota) {
+      return NextResponse.json({ error: "You have reached today's AI request limit (50). Try again tomorrow." }, { status: 429 });
+    }
+
     const body = await request.json();
     const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
     const mode = typeof body.mode === "string" ? body.mode.slice(0, 40) : "mentor";
