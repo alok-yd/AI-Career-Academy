@@ -11,6 +11,8 @@ Next.js learner workspace
   |-- Next.js server routes
        |-- Firebase Admin ID-token verification
        |-- Gemini API gateway (server-side key only)
+       |-- Judge0 API adapter (server-side credentials, sandboxed execution)
+       |-- Private DSA test storage and judging routes
        |-- Admin UID allowlist verification
   |
 Optional FastAPI service foundation
@@ -25,7 +27,8 @@ The initial connected MVP uses Firestore as its operational document store to ke
 - Career catalogue and primary career goal
 - Roadmap, tasks and learning sessions
 - Learning Studio, notes and quizzes
-- Coding practice and AI feedback
+- Monaco coding studio, Judge0 compiler runner, stdin/stdout and resource-limited DSA hidden-test judging
+- Gemini hints, debounced live code observations and full-program review suggestions
 - Communication practice
 - Interview preparation and feedback
 - Project and portfolio records
@@ -65,11 +68,13 @@ Specialist modes include mentor, tutor, coding coach, communication coach, inter
 - Resume files are not automatically parsed; the learner can paste text for analysis.
 - Community posts are authenticated and length-limited.
 - Admin verification uses the server-only `ADMIN_UIDS` allowlist.
-- Production still needs App Check, rate limits, monitoring, tested backup/export/deletion processes and an independent security review.
+- Production still needs App Check, provider capacity planning, queue monitoring, abuse review, tested backup/export/deletion processes and an independent security review.
 
 ## Known integration boundaries
 
 - Job portals and course providers are linked externally; no unlicensed scraping or live-feed claims.
 - Browser speech recognition depends on browser/device permission and availability.
-- Coding feedback is AI review only. Never run learner code inside the web server; production execution requires a separately isolated sandbox.
+- Learner code is never executed inside the Next.js process. The server forwards it to a configured Judge0 sandbox with CPU, wall-time, memory, file-size and network controls.
+- Judge0 credentials remain server-only. The browser can see the active language catalogue but cannot access runner credentials.
+- DSA hidden tests are stored in a server-only top-level Firestore collection that explicitly denies browser access; Admin SDK routes grade submissions.
 - Real-time audio/video interviews, payment processing, college tenancy and full admin moderation require dedicated integrations and operational design.
