@@ -344,8 +344,7 @@ export default function InterviewArena(props: Props) {
     const speechWindow = window as RecognitionWindow;
     const SpeechRecognitionConstructor = speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
     if (!SpeechRecognitionConstructor) {
-      setError("Live speech-to-text is not supported in this browser. You can still answer by typing.");
-      return;
+      setError("Live speech-to-text is not supported in this browser. You can still use microphone-level feedback, optional audio review and typed answers.");
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
@@ -384,26 +383,28 @@ export default function InterviewArena(props: Props) {
         }
       }
 
-      const speechWordsBeforeSegment = speechWordsRef.current;
-      const recognition = new SpeechRecognitionConstructor();
-      recognition.continuous = true;
-      recognition.interimResults = true;
-      recognition.lang = "en-IN";
-      recognition.onresult = event => {
-        let combined = "";
-        for (let index = 0; index < event.results.length; index++) {
-          combined += event.results[index][0].transcript + " ";
-        }
-        const spokenText = combined.trim();
-        speechWordsRef.current = speechWordsBeforeSegment + (spokenText ? spokenText.split(/\s+/).length : 0);
-        setAnswerDraft(spokenText);
-      };
-      recognition.onerror = () => setError("Speech recognition stopped. Check microphone permission or type your answer instead.");
-      recognition.onend = () => {
-        if (recognitionRef.current === recognition) void stopMic();
-      };
-      recognitionRef.current = recognition;
-      recognition.start();
+      if (SpeechRecognitionConstructor) {
+        const speechWordsBeforeSegment = speechWordsRef.current;
+        const recognition = new SpeechRecognitionConstructor();
+        recognition.continuous = true;
+        recognition.interimResults = true;
+        recognition.lang = "en-IN";
+        recognition.onresult = event => {
+          let combined = "";
+          for (let index = 0; index < event.results.length; index++) {
+            combined += event.results[index][0].transcript + " ";
+          }
+          const spokenText = combined.trim();
+          speechWordsRef.current = speechWordsBeforeSegment + (spokenText ? spokenText.split(/\s+/).length : 0);
+          setAnswerDraft(spokenText);
+        };
+        recognition.onerror = () => setError("Speech recognition stopped. Check microphone permission or type your answer instead.");
+        recognition.onend = () => {
+          if (recognitionRef.current === recognition) void stopMic();
+        };
+        recognitionRef.current = recognition;
+        recognition.start();
+      }
       micStartRef.current = Date.now();
       setMicOn(true);
     } catch {
