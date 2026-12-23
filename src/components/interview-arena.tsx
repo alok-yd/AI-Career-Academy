@@ -190,7 +190,15 @@ export default function InterviewArena(props: Props) {
     if (elapsedSeconds >= 120 && !visualMarksRef.current.includes(120)) captureVisualFrame(120);
   }, [phase, visualConsent, cameraOn, elapsedSeconds]);
 
-  const stopMic = useCallback(() => {
+  const stopMic = useCallback(async () => {
+    const recorder = recorderRef.current;
+    if (recorder && recorder.state === "recording") {
+      await new Promise<void>(resolve => {
+        recorder.addEventListener("stop", () => resolve(), { once: true });
+        recorder.stop();
+      });
+    }
+    recorderRef.current = null;
     const recognition = recognitionRef.current;
     recognitionRef.current = null;
     if (recognition) {
@@ -211,7 +219,7 @@ export default function InterviewArena(props: Props) {
     setMicLevel(0);
   }, []);
 
-  const stopCamera = useCallback(() => {
+    const stopCamera = useCallback(() => {
     cameraStreamRef.current?.getTracks().forEach(track => track.stop());
     cameraStreamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
@@ -317,6 +325,10 @@ export default function InterviewArena(props: Props) {
     micActiveMsRef.current = 0;
     micStartRef.current = 0;
     audioSamplesRef.current = [];
+    audioChunksRef.current = [];
+    recordedAudioBytesRef.current = 0;
+    audioTooLargeRef.current = false;
+    recordedAudioMimeRef.current = "audio/webm";
     visualSamplesRef.current = [];
     visualMarksRef.current = [];
     sessionStartRef.current = Date.now();
@@ -324,7 +336,7 @@ export default function InterviewArena(props: Props) {
     await requestQuestion([], interviewType === "Full placement" ? PLACEMENT_ROUNDS[0] : interviewType + " interview");
   };
 
-  const startMic = async () => {
+    const startMic = async () => {
     setError("");
     const speechWindow = window as RecognitionWindow;
     const SpeechRecognitionConstructor = speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
@@ -345,6 +357,30 @@ export default function InterviewArena(props: Props) {
         analyserRef.current = analyser;
       }
 
+      if (audioConsent && typeof MediaRecorder !== "undefined") {
+        const mimeType = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"]
+          .find(type => MediaRecorder.isTypeSupported(type));
+        if (mimeType) {
+          const recorder = new MediaRecorder(stream, { mimeType });
+          recorder.ondataavailable = event => {
+            if (!event.data || event.data.size === 0 || audioTooLargeRef.current) return;
+            recordedAudioBytesRef.current += event.data.size;
+            if (recordedAudioBytesRef.current > 5 * 1024 * 1024) {
+              audioTooLargeRef.current = true;
+              setError("Audio review exceeded the 5 MB upload limit. Transcript and local delivery metrics will still be available.");
+              if (recorder.state === "recording") recorder.stop();
+              return;
+            }
+            audioChunksRef.current.push(event.data);
+            recordedAudioMimeRef.current = recorder.mimeType || mimeType;
+          };
+          recorder.start(1000);
+          recorderRef.current = recorder;
+        } else {
+          setError("This browser cannot record a supported audio format. Speech transcription and local delivery metrics will still work.");
+        }
+      }
+
       const recognition = new SpeechRecognitionConstructor();
       recognition.continuous = true;
       recognition.interimResults = true;
@@ -362,12 +398,12 @@ export default function InterviewArena(props: Props) {
       micStartRef.current = Date.now();
       setMicOn(true);
     } catch {
-      stopMic();
+      await stopMic();
       setError("Microphone permission was denied or the microphone is unavailable. You can type your answer instead.");
     }
   };
 
-  const toggleMic = () => {
+    const toggleMic = () => {
     if (micOn) stopMic();
     else void startMic();
   };
@@ -415,7 +451,7 @@ export default function InterviewArena(props: Props) {
     event.preventDefault();
     const answer = answerDraft.trim();
     if (!answer || loading) return;
-    if (micOn) stopMic();
+    if (micOn) await stopMic();
     const candidateTurn: Turn = {
       role: "candidate",
       agent: learnerName || "Candidate",
@@ -442,7 +478,7 @@ export default function InterviewArena(props: Props) {
 
   const finishInterview = async () => {
     if (loading) return;
-    if (micOn) stopMic();
+    if (micOn) await stopMic();
     if (visualConsent && cameraOn) captureVisualFrame(999);
     stopCamera();
     window.speechSynthesis?.cancel();
@@ -451,28 +487,50 @@ export default function InterviewArena(props: Props) {
     setError("");
     try {
       const visualFrames = visualConsent ? visualSamplesRef.current.slice(0, 3) : [];
+      const audioBlob = audioConsent && !audioTooLargeRef.current && audioChunksRef.current.length
+        ? new Blob(audioChunksRef.current, { type: recordedAudioMimeRef.current })
+        : null;
+      const audioReviewData = audioBlob && audioBlob.size <= 5 * 1024 * 1024
+        ? await blobToDataUrl(audioBlob)
+        : null;
+      const mediaItems = visualFrames.slice();
+      if (audioReviewData) mediaItems.push(audioReviewData);
+
+      const finalMicMs = micActiveMsRef.current;
+      const finalAverageLevel = audioSamplesRef.current.length
+        ? Math.round(audioSamplesRef.current.reduce((sum, value) => sum + value, 0) / audioSamplesRef.current.length * 100)
+        : 0;
+      const finalWpm = finalMicMs > 1000 ? Math.round(answerWords / (finalMicMs / 60000)) : 0;
       const voiceMetrics = {
         answerWords,
         estimatedWordsPerMinute: finalWpm,
         fillerWordCount: fillerCount,
-        microphoneActiveSeconds: Math.round(micActiveMsRef.current / 1000),
+        microphoneActiveSeconds: Math.round(finalMicMs / 1000),
         averageRelativeMicLevel: finalAverageLevel,
-        note: "Estimated from browser speech transcript and local microphone level sampling; not a clinical or personality assessment.",
+        note: "Approximate indicators from browser speech transcription and local microphone-level sampling; not a personality or employability assessment.",
       };
+
       const prompt = [
         "You are an expert interview coach. Evaluate this practice interview using the candidate's answers as evidence.",
         "Be specific, constructive and fair. Do not invent achievements or details.",
         "Return these sections with clear headings: Overall assessment, Score out of 100 with rationale, Answer quality, Technical accuracy, Structure (STAR/clear reasoning), Communication clarity, Strengths, Improvement priorities, Example of how to improve one answer, Three actions for the next practice.",
-        "Treat transcript and microphone metrics as approximate delivery cues, not proof of ability.",\n        "If a recorded audio sample is included, add a Voice delivery observations section. Describe only audible and actionable cues such as clarity of articulation, speaking pace, pause use and volume consistency. Do not infer emotion, confidence, honesty, personality, identity, health, age, ethnicity or other sensitive traits. Do not judge or rank accent.",
-        "If camera stills are included, add a section called Visual presentation observations. Comment only on directly observable, non-sensitive presentation factors such as whether the face and upper body are in frame, camera framing, visible posture alignment and background distractions.",
-        "Do NOT infer confidence, honesty, intelligence, personality, emotion, gender, age, ethnicity, disability, health, or any protected/sensitive trait from appearance or voice. Do not judge attractiveness. Do not make a hiring recommendation.",
-        "Still frames cannot establish eye contact or movement over time; explicitly say when evidence is insufficient rather than guessing.",
+        "Treat transcript and microphone metrics as approximate delivery cues, not proof of ability.",
+        "If a recorded audio sample is included, add a Voice delivery observations section. Describe only audible and actionable cues such as clarity of articulation, speaking pace, pause use and volume consistency. Do not infer emotion, confidence, honesty, personality, identity, health, age, ethnicity or other sensitive traits. Do not judge or rank accent.",
+        "If camera stills are included, add a Visual presentation observations section. Comment only on directly observable, non-sensitive factors such as whether the face and upper body are in frame, camera framing, visible posture alignment and background distractions.",
+        "Do NOT infer confidence, honesty, intelligence, personality, emotion, gender, age, ethnicity, disability, health or any protected/sensitive trait from appearance or voice. Do not judge attractiveness. Do not make a hiring recommendation.",
+        "Still frames cannot establish sustained eye contact or movement over time; state when evidence is insufficient rather than guessing.",
         "If there are too few candidate answers, say the evidence is limited and avoid pretending to have measured skills that were not tested.",
         "Role: " + targetRole + ". Interview: " + interviewType + ". Difficulty: " + difficulty + ". Company style: " + companyStyle + ".",
         "Voice delivery metrics: " + JSON.stringify(voiceMetrics),
       ].join("\n");
-      const context = "Interview transcript:\n" + buildHistory(transcript) + "\n\nVisual review consent: " + (visualFrames.length ? "Candidate opted in to a maximum of three temporary camera stills for presentation feedback." : "No camera frames were supplied.");
-      const feedback = await askAI("interview performance evaluator", prompt, context, visualFrames);
+      const context = "Interview transcript:\n" + buildHistory(transcript)
+        + "\n\nVisual review: " + (visualFrames.length
+          ? "Candidate opted in to a maximum of three temporary camera stills for observable framing and posture feedback."
+          : "No camera frames were supplied.")
+        + "\nAudio review: " + (audioReviewData
+          ? "Candidate opted in to send a temporary microphone recording for voice delivery feedback."
+          : "No audio recording was supplied.");
+      const feedback = await askAI("interview performance evaluator", prompt, context, mediaItems);
       setReport(feedback);
       const scoreMatch = feedback.match(/(?:score|overall score)[^\d]{0,30}(\d{1,3})\s*\/\s*100/i);
       const score = scoreMatch ? Math.max(0, Math.min(100, Number(scoreMatch[1]))) : null;
@@ -488,11 +546,13 @@ export default function InterviewArena(props: Props) {
         voiceMetrics,
         visualReviewIncluded: visualFrames.length > 0,
         visualFrameCount: visualFrames.length,
+        audioReviewIncluded: Boolean(audioReviewData),
         feedback,
         overallScore: score,
         createdAt: new Date().toISOString(),
       });
       setSavedSession(true);
+      audioChunksRef.current = [];
       setPhase("report");
     } catch (caught) {
       setError(getError(caught));
@@ -501,15 +561,15 @@ export default function InterviewArena(props: Props) {
     }
   };
 
-  const goBackToLobby = () => {
-    stopMic();
+    const goBackToLobby = async () => {
+    await stopMic();
     stopCamera();
     window.speechSynthesis?.cancel();
     setSpeaking(false);
     setPhase("lobby");
   };
 
-  const recentHistory = useMemo(() => previousSessions.slice(0, 5), [previousSessions]);
+    const recentHistory = useMemo(() => previousSessions.slice(0, 5), [previousSessions]);
 
   return (
     <div className="space-y-6">
@@ -572,6 +632,14 @@ export default function InterviewArena(props: Props) {
                 <input id="visual-consent" type="checkbox" checked={visualConsent} onChange={event => setVisualConsent(event.target.checked)} className="mt-0.5 h-4 w-4 accent-indigo-600"/>
                 <label htmlFor="visual-consent" className="text-xs leading-5 text-indigo-950">
                   <span className="font-extrabold">Include optional camera presentation review.</span> If I turn on my camera, up to three small still frames may be sent to Gemini at the end for neutral feedback about framing, visible posture and background. The app does not record or save video or images. Leave unchecked for no visual analysis.
+                </label>
+              </div>
+            </div>
+            <div className="rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4">
+              <div className="flex items-start gap-3">
+                <input id="audio-consent" type="checkbox" checked={audioConsent} onChange={event => setAudioConsent(event.target.checked)} className="mt-0.5 h-4 w-4 accent-emerald-600"/>
+                <label htmlFor="audio-consent" className="text-xs leading-5 text-emerald-950">
+                  <span className="font-extrabold">Include optional voice delivery review.</span> While the microphone is on, audio is temporarily recorded in browser memory and sent to Gemini at the end for feedback on articulation, pauses, pace and volume consistency. It is not saved in Academy history. Maximum 5 MB per interview. Leave unchecked for transcript-only feedback.
                 </label>
               </div>
             </div>
@@ -680,10 +748,11 @@ export default function InterviewArena(props: Props) {
             <div><div className="eyebrow">PERSONALISED PRACTICE REVIEW</div><h3 className="mt-1 font-[Manrope] text-xl font-extrabold">Interview performance report</h3><p className="mt-1 text-xs text-muted">{targetRole} · {interviewType} · {difficulty}</p></div>
             <div className="text-right"><div className="text-3xl font-extrabold text-indigo-600">{savedScore == null ? "—" : savedScore + "/100"}</div><div className="text-[10px] text-muted">AI coaching score</div></div>
           </div>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <div className="rounded-xl bg-indigo-50 p-3"><div className="text-[10px] font-semibold text-indigo-700">Estimated speaking pace</div><div className="mt-1 text-lg font-extrabold text-indigo-950">{speechWpm || "—"} WPM</div></div>
             <div className="rounded-xl bg-amber-50 p-3"><div className="text-[10px] font-semibold text-amber-700">Filler words detected</div><div className="mt-1 text-lg font-extrabold text-amber-950">{fillerCount}</div></div>
-            <div className="rounded-xl bg-emerald-50 p-3"><div className="text-[10px] font-semibold text-emerald-700">Visual review</div><div className="mt-1 text-lg font-extrabold text-emerald-950">{visualConsent && visualMarksRef.current.length ? "Included" : "Not included"}</div></div>\n            <div className="rounded-xl bg-violet-50 p-3"><div className="text-[10px] font-semibold text-violet-700">Audio review</div><div className="mt-1 text-lg font-extrabold text-violet-950">{audioConsent ? "Opted in" : "Not included"}</div></div>
+            <div className="rounded-xl bg-emerald-50 p-3"><div className="text-[10px] font-semibold text-emerald-700">Visual review</div><div className="mt-1 text-lg font-extrabold text-emerald-950">{visualConsent && visualMarksRef.current.length ? "Included" : "Not included"}</div></div>
+            <div className="rounded-xl bg-violet-50 p-3"><div className="text-[10px] font-semibold text-violet-700">Audio review</div><div className="mt-1 text-lg font-extrabold text-violet-950">{audioConsent ? "Opted in" : "Not included"}</div></div>\n            <div className="rounded-xl bg-violet-50 p-3"><div className="text-[10px] font-semibold text-violet-700">Audio review</div><div className="mt-1 text-lg font-extrabold text-violet-950">{audioConsent ? "Opted in" : "Not included"}</div></div>
           </div>
           <div className="whitespace-pre-wrap rounded-2xl bg-slate-50 p-4 text-xs leading-6 text-slate-700">{report || (loading ? "Preparing your feedback..." : "No report available yet.")}</div>
           {savedSession && <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700"><CheckCircle2 size={15}/> Session saved to your practice history.</div>}
