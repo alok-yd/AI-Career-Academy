@@ -25,6 +25,10 @@ This is an actively evolving MVP. A UI or code path is not considered production
 - [x] Baseline diagnostic assessment
 - [x] Coding prompt workspace and AI review (no code execution)
 - [x] Communication practice and browser speech-to-text where supported
+- [x] Virtual interview room with adaptive Gemini interviewer, browser speech recognition, interviewer speech synthesis and timed sessions
+- [x] Eight-round placement interview path, saved transcript and evidence-based coaching report
+- [x] Optional mic audio recording for Gemini feedback on audible delivery cues (up to 5 MB; not stored in Firestore)
+- [x] Optional up-to-three still-frame visual review for neutral framing/posture/background observations
 - [x] HR, technical, coding, behavioural and project interview practice
 - [x] Project/portfolio records
 - [x] Private resume file upload/download/delete
@@ -42,7 +46,8 @@ This is an actively evolving MVP. A UI or code path is not considered production
 - [ ] Automated PDF/DOCX extraction and resume exports
 - [ ] Isolated coding/SQL execution sandbox with resource/network limits
 - [ ] Full data-science notebooks, datasets and reproducible execution
-- [ ] Real-time audio/video interview rooms and voice scoring
+- [ ] Full real-time duplex audio/video interviewer with continuous live media streaming (current room uses request/response questions, browser speech recognition/TTS and end-of-session media review)
+- [ ] Robust video-based movement/posture analysis over time; current visual review is limited to a few still frames
 - [ ] Licensed job-feed APIs and provider adapters
 - [ ] OAuth integrations for GitHub, LinkedIn, Calendar and other providers
 - [ ] Full admin content management, moderation queue, audit logs and institutional tenancy
