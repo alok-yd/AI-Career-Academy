@@ -575,6 +575,11 @@ export default function InterviewArena(props: Props) {
     const goBackToLobby = async () => {
     await stopMic();
     stopCamera();
+    // Discard any temporary media when the learner exits without completing review.
+    audioChunksRef.current = [];
+    recordedAudioBytesRef.current = 0;
+    visualSamplesRef.current = [];
+    visualMarksRef.current = [];
     window.speechSynthesis?.cancel();
     setSpeaking(false);
     setPhase("lobby");
