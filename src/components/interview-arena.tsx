@@ -395,7 +395,7 @@ export default function InterviewArena(props: Props) {
           combined += event.results[index][0].transcript + " ";
         }
         const spokenText = combined.trim();
-        speechWordsRef.current = speechWordsBeforeSegment + (spokenText ? spokenText.split(/\\s+/).length : 0);
+        speechWordsRef.current = speechWordsBeforeSegment + (spokenText ? spokenText.split(/\s+/).length : 0);
         setAnswerDraft(spokenText);
       };
       recognition.onerror = () => setError("Speech recognition stopped. Check microphone permission or type your answer instead.");
