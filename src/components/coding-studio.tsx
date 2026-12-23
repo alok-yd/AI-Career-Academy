@@ -210,25 +210,6 @@ export default function CodingStudio({ user, initialRole, previousReviews, onSav
 
   const switchMode = (nextMode: "dsa" | "playground") => {
     if (nextMode === mode) return;
-    if (languageId !== null && mode === "dsa") {
-      setCodeByLanguage(previous => ({ ...previous, [String(languageId)]: code }));
-    }
-    if (nextMode === "playground") {
-      setCode(starterForLanguage(selectedLanguage?.name || "Python", null));
-      setStdin("");
-    } else {
-      setCode(codeByLanguage[String(languageId)] || starterForLanguage(selectedLanguage?.name || "Python", problem));
-      setStdin(problem?.examples?.[0]?.input || "");
-    }
-    setRunResult(null);
-    setJudgeResult(null);
-    setAiReview("");
-    setLiveNote("");
-    setMode(nextMode);
-  };
-
-  const switchMode = (nextMode: "dsa" | "playground") => {
-    if (nextMode === mode) return;
     const key = String(languageId ?? "");
     if (mode === "dsa") {
       if (key) setCodeByLanguage(previous => ({ ...previous, [key]: code }));
