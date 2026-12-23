@@ -40,8 +40,7 @@ From the repository root, after installing and authenticating the Firebase CLI:
 ```bash
 npm install -g firebase-tools
 firebase login
-firebase use ai-career-academy
-firebase deploy --only firestore:rules,storage
+firebase deploy --project ai-career-academy --only firestore:rules,storage
 ```
 
 You can also copy the rules into the Firebase Console manually. `firebase.json` already maps the rule files.
