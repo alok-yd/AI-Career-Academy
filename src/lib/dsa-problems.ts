@@ -36,7 +36,6 @@ export const BUILT_IN_DSA_PROBLEMS: DsaProblem[] = [
       { input: "4\n3 2 4 8\n6", output: "1 2", explanation: "nums[1] + nums[2] = 2 + 4 = 6." },
     ],
     starterLanguage: "Python",
-    starterLanguage: "Python",
     starterCode: "import sys\n\ndef two_sum(nums, target):\n    # TODO: implement an O(n) solution using a hash map\n    pass\n\ndef main():\n    data = list(map(int, sys.stdin.read().split()))\n    n = data[0]\n    nums = data[1:n + 1]\n    target = data[n + 1]\n    i, j = two_sum(nums, target)\n    print(min(i, j), max(i, j))\n\nif __name__ == '__main__':\n    main()\n",
     testCases: [
       { input: "4\n2 7 11 15\n9", expectedOutput: "0 1", hidden: false },
@@ -61,6 +60,7 @@ export const BUILT_IN_DSA_PROBLEMS: DsaProblem[] = [
       { input: "([])", output: "true", explanation: "Each opening bracket is closed in the correct order." },
       { input: "([)]", output: "false", explanation: "The closing bracket order is incorrect." },
     ],
+    starterLanguage: "Python",
     starterCode: "import sys\n\ndef is_valid(text):\n    # TODO: use a stack\n    return False\n\nif __name__ == '__main__':\n    print(str(is_valid(sys.stdin.readline().strip())).lower())\n",
     testCases: [
       { input: "([])", expectedOutput: "true", hidden: false },
@@ -84,6 +84,7 @@ export const BUILT_IN_DSA_PROBLEMS: DsaProblem[] = [
       { input: "6\n-1 0 3 5 9 12\n9", output: "4", explanation: "The target 9 is at index 4." },
       { input: "6\n-1 0 3 5 9 12\n2", output: "-1", explanation: "The target is not in the array." },
     ],
+    starterLanguage: "Python",
     starterCode: "import sys\n\ndef search(nums, target):\n    # TODO: implement iterative binary search\n    return -1\n\nif __name__ == '__main__':\n    data = list(map(int, sys.stdin.read().split()))\n    n = data[0]\n    nums = data[1:n + 1]\n    target = data[n + 1]\n    print(search(nums, target))\n",
     testCases: [
       { input: "6\n-1 0 3 5 9 12\n9", expectedOutput: "4", hidden: false },
