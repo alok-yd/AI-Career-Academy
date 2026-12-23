@@ -23,7 +23,13 @@ This is an actively evolving MVP. A UI or code path is not considered production
 - [x] Daily tasks, learning sessions and focus timer
 - [x] Learning tracks, notes, revision quiz and flashcards
 - [x] Baseline diagnostic assessment
-- [x] Coding prompt workspace and AI review (no code execution)
+- [x] Monaco-based VS Code-style coding workspace and dynamic Judge0 language catalogue
+- [x] Server-side Judge0 execution adapter with CPU, wall-time, memory, file-size, network and daily quota controls
+- [x] Program stdin/stdout, compiler errors and runtime metrics panel
+- [x] Gemini live code observations, progressive DSA hints, code reviews and corrected-program suggestions
+- [x] Built-in Two Sum, Valid Parentheses and Binary Search DSA challenges
+- [x] Gemini-generated DSA challenges with sample tests and server-held hidden test fixtures
+- [x] Server-side hidden-test judging and saved coding practice attempts
 - [x] Communication practice and browser speech-to-text where supported
 - [x] Virtual interview room with adaptive Gemini interviewer, browser speech recognition, interviewer speech synthesis and timed sessions
 - [x] Eight-round placement interview path, saved transcript and evidence-based coaching report
@@ -44,7 +50,7 @@ This is an actively evolving MVP. A UI or code path is not considered production
 - [ ] Firebase App Check, production quotas, alerting and abuse controls
 - [ ] Gemini key/model setup, usage budgets, structured evaluation and prompt regression tests
 - [ ] Automated PDF/DOCX extraction and resume exports
-- [ ] Isolated coding/SQL execution sandbox with resource/network limits
+- [ ] Provision, secure, monitor and load-test a production Judge0 service or managed endpoint; set server-only credentials in Render
 - [ ] Full data-science notebooks, datasets and reproducible execution
 - [ ] Full real-time duplex audio/video interviewer with continuous live media streaming (current room uses request/response questions, browser speech recognition/TTS and end-of-session media review)
 - [ ] Robust video-based movement/posture analysis over time; current visual review is limited to a few still frames
