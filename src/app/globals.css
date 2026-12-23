@@ -1,0 +1,21 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: #f7f8fc; color: #172033; font-family: 'DM Sans', sans-serif; }
+button, input { font: inherit; }
+::selection { background: #dce3ff; color: #243ca8; }
+.shell { min-height: 100vh; }
+.sidebar { width: 248px; }
+.nav-link { display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:12px; color:#68758b; font-size:13px; font-weight:600; transition:all .18s ease; }
+.nav-link:hover,.nav-link.active { background:#eef1ff; color:#405de8; }
+.card { background:#fff; border:1px solid #edf0f5; border-radius:18px; box-shadow:0 8px 28px rgba(24,39,75,.035); }
+.eyebrow { color:#75819a; font-size:10px; font-weight:800; letter-spacing:.13em; text-transform:uppercase; }
+.progress-track { height:7px; border-radius:99px; background:#edf0f6; overflow:hidden; }
+.progress-fill { height:100%; border-radius:99px; background:linear-gradient(90deg,#617bf8,#8c9cff); }
+@media (max-width: 900px) { .sidebar { display:none; } }
