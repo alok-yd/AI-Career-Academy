@@ -168,7 +168,6 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: () => void }) {
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [roadmapGenerating, setRoadmapGenerating] = useState(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -265,6 +264,7 @@ export default function AcademyApp() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [roadmapGenerating, setRoadmapGenerating] = useState(false);
   const [admin, setAdmin] = useState(false);
   const [aiPrompt, setAiPrompt] = useState("");
   const [aiAnswer, setAiAnswer] = useState("");
