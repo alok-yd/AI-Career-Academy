@@ -41,7 +41,7 @@ export const BUILT_IN_DSA_PROBLEMS: DsaProblem[] = [
       { input: "4\n2 7 11 15\n9", expectedOutput: "0 1", hidden: false },
       { input: "4\n3 2 4 8\n6", expectedOutput: "1 2", hidden: false },
       { input: "3\n3 3 1\n6", expectedOutput: "0 1", hidden: true },
-      { input: "5\n-3 4 8 2 7\n9", expectedOutput: "2 3", hidden: true },
+      { input: "5\n-3 4 8 2 7\n9", expectedOutput: "3 4", hidden: true },
       { input: "2\n-5 12\n7", expectedOutput: "0 1", hidden: true },
       { input: "6\n0 4 3 0 9 2\n0", expectedOutput: "0 3", hidden: true },
     ],
