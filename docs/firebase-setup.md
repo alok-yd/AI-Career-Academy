@@ -9,9 +9,7 @@ In the [Firebase Console](https://console.firebase.google.com/project/ai-career-
 1. Open **Authentication → Sign-in method**.
 2. Enable **Email/Password**.
 3. Enable **Google** and choose a support email.
-4. Under **Settings → Authorized domains**, ensure `localhost` and your eventual production domain are listed.
-
-The app includes email/password sign-up and sign-in, Google sign-in, password reset, and a resend-verification action in learner settings.
+4. Under **Settings → Authorized domains**, ensure `localhost` and your production domain `ai-career-academy-5p5w.onrender.com` are listed.
 
 ## 2. Create/verify Firestore
 
@@ -21,8 +19,6 @@ In the [Firestore Database section](https://console.firebase.google.com/project/
 2. Choose a location appropriate for your users and infrastructure; the database location cannot be changed after creation.
 3. Publish the repository's `firebase/firestore.rules` rules.
 
-The client uses Cloud Firestore for learner profiles, roadmap items, tasks, notes, quiz attempts, sessions, interview practices, projects, applications, resume metadata and course bookmarks. Community posts live in a shared top-level collection.
-
 ## 3. Enable Firebase Storage
 
 In the [Storage section](https://console.firebase.google.com/project/ai-career-academy/storage):
@@ -30,8 +26,6 @@ In the [Storage section](https://console.firebase.google.com/project/ai-career-a
 1. Create/enable the default Storage bucket if it is not already provisioned.
 2. Confirm that the bucket shown in Firebase matches `ai-career-academy.firebasestorage.app`.
 3. Publish `firebase/storage.rules`.
-
-The Storage rules allow each signed-in learner to read, upload, update and delete files only within their own `users/{uid}/` path. Uploads are capped at 15 MB and restricted by content type.
 
 ## 4. Deploy Firebase rules
 
@@ -45,35 +39,67 @@ firebase deploy --project ai-career-academy --only firestore:rules,storage
 
 You can also copy the rules into the Firebase Console manually. `firebase.json` already maps the rule files.
 
-## 5. Configure server-side Firebase Admin (needed for AI and admin verification)
+## 5. Fix Firebase Admin credentials on Render
 
-The Firebase Web App configuration does **not** contain a Firebase Admin service account. Create/download a service account from **Project settings → Service accounts** and configure its JSON in the hosting provider's server environment as `FIREBASE_SERVICE_ACCOUNT_JSON`. Do not commit that JSON, place it in Firestore, or expose it as a `NEXT_PUBLIC_` variable.
+The Firebase Web App configuration is public browser configuration. It cannot authenticate the server-side Firebase Admin SDK. This is why the deployed app currently reports that `FIREBASE_SERVICE_ACCOUNT_JSON` is not configured.
 
-The AI route verifies Firebase ID tokens using Firebase Admin, and the administrator gate checks the server-side `ADMIN_UIDS` allowlist.
+### A. Download a Firebase Admin service-account key
+
+1. Open [Firebase Project Settings → Service accounts](https://console.firebase.google.com/project/ai-career-academy/settings/serviceaccounts/adminsdk).
+2. Select the Firebase Admin SDK section.
+3. Click **Generate new private key** and download the JSON file.
+4. Keep this file private. Never commit it to GitHub, put it in Firestore, or share it in a chat.
+
+### B. Add it to the Render web service
+
+1. Open the [Render Dashboard](https://dashboard.render.com/).
+2. Select the web service serving `ai-career-academy-5p5w.onrender.com`.
+3. Open **Environment**.
+4. Add one of these server-only environment variables:
+
+   **Recommended: Base64 value**
+   - Key: `FIREBASE_SERVICE_ACCOUNT_BASE64`
+   - Value: Base64-encoded contents of the downloaded JSON file.
+
+   On Windows PowerShell, run this locally (replace the path with the downloaded file path):
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\\path\\to\\serviceAccountKey.json"))
+   ```
+   Copy the command output into the Render value field. This avoids newline/quoting problems in private keys.
+
+   **Alternative: raw JSON**
+   - Key: `FIREBASE_SERVICE_ACCOUNT_JSON`
+   - Value: the complete contents of the downloaded JSON file, including its outer braces. Do not add extra quotes around the whole JSON document.
+
+5. Save the environment changes and let Render redeploy/restart the service. If it does not start a deploy automatically, use **Manual Deploy → Deploy latest commit**.
+
+The server supports either variable. If both are set, `FIREBASE_SERVICE_ACCOUNT_JSON` takes precedence. Do **not** prefix either variable with `NEXT_PUBLIC_`.
 
 ## 6. Configure Gemini AI
 
-Set these server-side environment variables in your hosting provider:
+For AI tutor, roadmap generation and feedback, set these server-only variables in the same Render Environment page:
 
 - `GEMINI_API_KEY`
-- `GEMINI_MODEL` — use a model identifier enabled for your Gemini API project.
+- `GEMINI_MODEL` — a model identifier enabled for your Gemini API project.
 
-The AI gateway has a per-user daily request cap. Without these values, authentication and Firebase data features can work, but AI requests return a configuration message.
+The AI gateway has a per-user daily request cap. Firebase Admin credentials are needed before AI routes can verify learner ID tokens and write the private usage counter.
 
-## 7. Firebase Analytics
+## 7. Configure admin access
+
+Set `ADMIN_UIDS` to a comma-separated list of Firebase Authentication UIDs allowed to pass the admin verification endpoint. Leave it blank when no admin access is required.
+
+## 8. Firebase Analytics
 
 The project uses the supplied Measurement ID `G-3BY5H2M266`. Analytics initialization is browser-only and checks SDK support before enabling. The app does not send resume text, learner notes, interview answers or other private learner content as Analytics events.
 
-## 8. Local run
-
-The supplied Firebase web configuration is already wired into the frontend:
+## 9. Local run
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open http://localhost:3000. No private service account or Gemini key is required to load the Firebase client; those secrets are required only for the server-side features described above.
+Open http://localhost:3000. The public Firebase web configuration is already wired into the frontend. Server-side AI/admin features require the private service-account environment variable and Gemini configuration.
 
 ## Data layout
 
