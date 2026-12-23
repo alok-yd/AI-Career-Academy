@@ -1,25 +1,49 @@
 # AI Career Academy
 
-An AI-powered career readiness workspace for learners, freshers and career switchers.
-
-## Current implementation
-
-The initial frontend foundation includes:
-- Premium, white-first responsive learner dashboard.
-- Navigation for career planning, learning, practice, communication and career tools.
-- Daily task interactions and skill progress presentation.
-- AI mentor chat interface (UI foundation only; model connection is not yet configured).
-- Accessible, reusable visual foundations using Tailwind CSS and Lucide icons.
-
-> Dashboard metrics and learner examples are demonstration data, not real user records. Authentication, persistence, Gemini calls and learner-specific analytics are not yet connected.
+AI Career Academy is a career-readiness workspace for students, freshers, working professionals and career switchers. It brings career planning, structured learning, practical exercises, communication practice, interviews, portfolio work and opportunity tracking into one learner workspace.
 
 ## Stack
 
 - Next.js App Router, React and TypeScript
-- Tailwind CSS
-- Lucide React
+- Tailwind CSS and Lucide icons
+- Firebase Authentication (email/password and Google)
+- Cloud Firestore for learner profiles, progress and workspace records
+- Firebase Storage for private learner documents
+- Firebase Admin on the server for ID-token verification
+- Gemini API through a server-side route (the API key is never sent to the browser)
+- FastAPI service foundation for future isolated workloads and integrations
 
-## Run locally
+## Features in this repository
+
+- Account creation, sign-in, Google sign-in and password recovery
+- First-run onboarding and career selection
+- Dashboard, career explorer and roadmap
+- Learning Studio, notes and quizzes
+- Practice room and AI code feedback
+- Communication practice and browser speech-to-text where supported
+- Interview practice with AI feedback
+- Project and portfolio tracking
+- Resume document storage and AI review
+- Job and internship discovery links with an application tracker
+- Course/resource directory and bookmarks
+- Planner, goals and focus timer
+- Community discussion feed
+- Learning and career analytics derived from saved activity
+- Profile preferences and account sign-out
+
+Some external provider integrations require the learner's own provider account/API access. Job/course links are discovery links, not a claim of a licensed live job feed. Code is reviewed by AI; this starter does not execute arbitrary code on the server.
+
+## Setup
+
+1. Create a Firebase project at https://console.firebase.google.com.
+2. Enable **Authentication → Email/Password** and **Google** providers.
+3. Create a **Cloud Firestore** database.
+4. Create a **Firebase Storage** bucket.
+5. Add the Firestore and Storage rules from `firebase/` in the Firebase console.
+6. Copy `.env.example` to `.env.local` and fill in the Firebase web configuration.
+7. Create a Firebase service account for server-side ID-token verification and put its JSON in `FIREBASE_SERVICE_ACCOUNT_JSON`. Keep it server-only.
+8. Create a Gemini API key and set `GEMINI_API_KEY` and a currently supported `GEMINI_MODEL`.
+9. Install and run:
 
 ```bash
 npm install
@@ -28,18 +52,28 @@ npm run dev
 
 Open http://localhost:3000.
 
-## Environment
+## Security notes
 
-Do not place provider secrets in browser code. The planned backend will read Gemini credentials from server-side environment variables. See `.env.example`.
+- Firestore records are scoped under `users/{uid}`; rules prevent one learner from reading or writing another learner's records.
+- Storage paths are scoped under `users/{uid}/`; uploads are size- and type-restricted.
+- Server AI requests verify the Firebase ID token before calling Gemini.
+- Admin access is an explicit server-side UID allowlist using `ADMIN_UIDS`; never let a client edit its own role.
+- Do not commit `.env.local`, service account JSON, private documents or API keys.
+- Production deployment still requires domain allowlists, Firebase App Check, abuse controls, logging, backups and security review.
 
-## Product principles
+## Current scope and limitations
 
-- White-first light UI; no dark-first experience.
-- Evidence-based readiness, never job guarantees.
-- No fabricated experience, certificates or portfolio claims.
-- Learners approve changes to their own career documents.
-- Private-by-default learner data and least-privilege access.
+This repository provides a connected MVP foundation. It does not include a licensed real-time job feed, a hosted arbitrary-code execution sandbox, production voice telephony, payment/subscription processing, a multi-tenant college admin system, or a completed moderation operation. Those require separate provider credentials, deployment configuration and operational review. AI outputs are suggestions, not verified credentials or job guarantees.
 
-## Planned architecture
+## Project structure
 
-The intended production architecture is a modular monolith: Next.js client, FastAPI backend, PostgreSQL + pgvector, Supabase Auth/Storage, Redis for caching and jobs, and a provider-independent AI orchestration gateway with Gemini as the first model provider. See `docs/architecture.md`.
+- `src/components/academy-app.tsx`: authenticated learner workspace and product modules
+- `src/lib/firebase.ts`: Firebase client initialization
+- `src/lib/data.ts`: Firestore persistence helpers
+- `src/app/api/ai/chat/route.ts`: authenticated Gemini gateway
+- `firebase/firestore.rules`, `firebase/storage.rules`: data access controls
+- `docs/`: architecture, setup and release documentation
+
+## Principles
+
+White-first accessible interface; evidence-based readiness; learner approval for resume edits; no fabricated experience/certificates; private-by-default files and least-privilege access.
