@@ -51,7 +51,7 @@ function normaliseGeneratedProblem(raw: Record<string, unknown>, id: string, lan
 
   if (typeof raw.title !== "string" || raw.title.length < 3) throw new Error("Generated problem is missing a valid title.");
   if (typeof raw.description !== "string" || raw.description.length < 20) throw new Error("Generated problem description is incomplete.");
-  if (!examples.length || hiddenCases.length < 3) {
+  if (examples.length < 2 || hiddenCases.length < 4) {
     throw new Error("Gemini did not return enough sample examples and hidden edge cases. Generate another problem.");
   }
   if (typeof raw.starterCode !== "string" || raw.starterCode.trim().length < 20) {
@@ -70,7 +70,7 @@ function normaliseGeneratedProblem(raw: Record<string, unknown>, id: string, lan
     seen.add(key);
     return true;
   });
-  if (uniqueHidden.length < 3) {
+  if (uniqueHidden.length < 4) {
     throw new Error("The generated hidden tests duplicated the public examples. Generate another problem.");
   }
 
