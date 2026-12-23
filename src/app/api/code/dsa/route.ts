@@ -23,10 +23,10 @@ function extractJson(value: string) {
   return JSON.parse(cleaned.slice(start, end + 1)) as Record<string, unknown>;
 }
 
-function normaliseGeneratedProblem(raw: Record<string, unknown>, id: string): DsaProblem {
+function normaliseGeneratedProblem(raw: Record<string, unknown>, id: string, languageName: string): DsaProblem {
   const difficulty = raw.difficulty === "Hard" ? "Hard" : raw.difficulty === "Medium" ? "Medium" : "Easy";
   const constraints = Array.isArray(raw.constraints)
-    ? raw.constraints.filter((item): item is string => typeof item === "string").slice(0, 8)
+    ? raw.constraints.filter((item): item is string => typeof item === "string").slice(0, 8).map(item => item.slice(0, 300))
     : [];
   const examples = Array.isArray(raw.examples)
     ? raw.examples.filter((item): item is Record<string, unknown> =>
@@ -37,20 +37,41 @@ function normaliseGeneratedProblem(raw: Record<string, unknown>, id: string): Ds
         explanation: typeof item.explanation === "string" ? item.explanation.slice(0, 800) : "",
       }))
     : [];
-  const testCases = Array.isArray(raw.testCases)
+  const hiddenCases = Array.isArray(raw.testCases)
     ? raw.testCases.filter((item): item is Record<string, unknown> =>
-        Boolean(item) && typeof item.input === "string" && typeof item.expectedOutput === "string"
-      ).slice(0, 8).map((item, index) => ({
+        Boolean(item) && item.hidden === true
+        && typeof item.input === "string"
+        && typeof item.expectedOutput === "string"
+      ).slice(0, 6).map(item => ({
         input: String(item.input).slice(0, 3000),
         expectedOutput: String(item.expectedOutput).slice(0, 1200),
-        hidden: item.hidden === true || index >= examples.length,
+        hidden: true,
       }))
     : [];
 
   if (typeof raw.title !== "string" || raw.title.length < 3) throw new Error("Generated problem is missing a valid title.");
   if (typeof raw.description !== "string" || raw.description.length < 20) throw new Error("Generated problem description is incomplete.");
-  if (!examples.length || testCases.length < examples.length + 1) {
-    throw new Error("The generated problem did not include enough sample and hidden test cases. Generate another problem.");
+  if (!examples.length || hiddenCases.length < 3) {
+    throw new Error("Gemini did not return enough sample examples and hidden edge cases. Generate another problem.");
+  }
+  if (typeof raw.starterCode !== "string" || raw.starterCode.trim().length < 20) {
+    throw new Error("The generated problem is missing starter code for the selected language.");
+  }
+
+  const visibleTests = examples.map(example => ({
+    input: example.input,
+    expectedOutput: example.output,
+    hidden: false,
+  }));
+  const seen = new Set(visibleTests.map(test => test.input + "\u0000" + test.expectedOutput));
+  const uniqueHidden = hiddenCases.filter(test => {
+    const key = test.input + "\u0000" + test.expectedOutput;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  if (uniqueHidden.length < 3) {
+    throw new Error("The generated hidden tests duplicated the public examples. Generate another problem.");
   }
 
   return {
@@ -64,12 +85,13 @@ function normaliseGeneratedProblem(raw: Record<string, unknown>, id: string): Ds
     inputFormat: typeof raw.inputFormat === "string" ? raw.inputFormat.slice(0, 1600) : "Read the problem input from standard input.",
     outputFormat: typeof raw.outputFormat === "string" ? raw.outputFormat.slice(0, 1200) : "Print the result to standard output.",
     examples,
-    starterCode: typeof raw.starterCode === "string" ? raw.starterCode.slice(0, 12000) : "",
-    testCases,
+    starterCode: raw.starterCode.slice(0, 12000),
+    starterLanguage: languageName.slice(0, 100),
+    testCases: [...visibleTests, ...uniqueHidden].slice(0, 8),
   };
 }
 
-async function requireUser(request: NextRequest) {
+  async function requireUser(request: NextRequest) {
   const authorization = request.headers.get("authorization") || "";
   const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
   if (!token) throw new Error("Sign in to access DSA practice.");
@@ -91,8 +113,22 @@ async function consumeAiQuota(uid: string) {
 
 export async function GET(request: NextRequest) {
   try {
-    await requireUser(request);
-    return NextResponse.json({ problems: BUILT_IN_DSA_PROBLEMS.map(publicProblem) });
+    const decoded = await requireUser(request);
+    const db = getFirebaseAdminFirestore();
+    const generatedSnapshot = await db.collection("_privateCodingProblems")
+      .where("uid", "==", decoded.uid)
+      .limit(30)
+      .get();
+    const generated = generatedSnapshot.docs
+      .map(document => document.data().problem as DsaProblem | undefined)
+      .filter((problem): problem is DsaProblem =>
+        Boolean(problem) && typeof problem.id === "string" && problem.id.startsWith("ai-")
+        && Array.isArray(problem.testCases) && problem.testCases.length > 0
+      )
+      .sort((a, b) => a.title.localeCompare(b.title));
+    return NextResponse.json({
+      problems: [...BUILT_IN_DSA_PROBLEMS, ...generated].map(publicProblem),
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not load DSA problems.";
     const status = message.includes("Firebase Admin") || message.includes("Firebase service account") ? 503 : 401;
@@ -100,7 +136,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+  export async function POST(request: NextRequest) {
   try {
     const decoded = await requireUser(request);
     const body = await request.json();
@@ -147,7 +183,7 @@ export async function POST(request: NextRequest) {
       if (!response.ok) return NextResponse.json({ error: result?.error?.message || "Gemini could not generate a DSA problem." }, { status: 502 });
       const rawText = result?.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text || "").join("").trim() || "";
       const id = "ai-" + randomUUID();
-      const problem = normaliseGeneratedProblem(extractJson(rawText), id);
+      const problem = normaliseGeneratedProblem(extractJson(rawText), id, languageName);
 
       const db = getFirebaseAdminFirestore();
       await db.collection("_privateCodingProblems").doc(decoded.uid + "_" + id).set({
