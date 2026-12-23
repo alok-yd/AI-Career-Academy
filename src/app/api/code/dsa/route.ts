@@ -91,7 +91,7 @@ function normaliseGeneratedProblem(raw: Record<string, unknown>, id: string, lan
   };
 }
 
-  async function requireUser(request: NextRequest) {
+async function requireUser(request: NextRequest) {
   const authorization = request.headers.get("authorization") || "";
   const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
   if (!token) throw new Error("Sign in to access DSA practice.");
@@ -122,7 +122,7 @@ export async function GET(request: NextRequest) {
     const generated = generatedSnapshot.docs
       .map(document => document.data().problem as DsaProblem | undefined)
       .filter((problem): problem is DsaProblem =>
-        Boolean(problem) && typeof problem.id === "string" && problem.id.startsWith("ai-")
+        problem !== undefined && typeof problem.id === "string" && problem.id.startsWith("ai-")
         && Array.isArray(problem.testCases) && problem.testCases.length > 0
       )
       .sort((a, b) => a.title.localeCompare(b.title));
@@ -136,7 +136,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-  export async function POST(request: NextRequest) {
+export async function POST(request: NextRequest) {
   try {
     const decoded = await requireUser(request);
     const body = await request.json();
