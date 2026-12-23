@@ -405,7 +405,7 @@ export default function InterviewArena(props: Props) {
   };
 
     const toggleMic = () => {
-    if (micOn) stopMic();
+    if (micOn) void stopMic();
     else void startMic();
   };
 
@@ -452,7 +452,7 @@ export default function InterviewArena(props: Props) {
     event.preventDefault();
     const answer = answerDraft.trim();
     if (!answer || loading) return;
-    if (micOn) await stopMic();
+    await stopMic();
     const candidateTurn: Turn = {
       role: "candidate",
       agent: learnerName || "Candidate",
@@ -479,7 +479,7 @@ export default function InterviewArena(props: Props) {
 
   const finishInterview = async () => {
     if (loading) return;
-    if (micOn) await stopMic();
+    await stopMic();
     if (visualConsent && cameraOn) captureVisualFrame(999);
     stopCamera();
     window.speechSynthesis?.cancel();
@@ -753,7 +753,7 @@ export default function InterviewArena(props: Props) {
             <div className="rounded-xl bg-indigo-50 p-3"><div className="text-[10px] font-semibold text-indigo-700">Estimated speaking pace</div><div className="mt-1 text-lg font-extrabold text-indigo-950">{speechWpm || "—"} WPM</div></div>
             <div className="rounded-xl bg-amber-50 p-3"><div className="text-[10px] font-semibold text-amber-700">Filler words detected</div><div className="mt-1 text-lg font-extrabold text-amber-950">{fillerCount}</div></div>
             <div className="rounded-xl bg-emerald-50 p-3"><div className="text-[10px] font-semibold text-emerald-700">Visual review</div><div className="mt-1 text-lg font-extrabold text-emerald-950">{visualConsent && visualMarksRef.current.length ? "Included" : "Not included"}</div></div>
-            <div className="rounded-xl bg-violet-50 p-3"><div className="text-[10px] font-semibold text-violet-700">Audio review</div><div className="mt-1 text-lg font-extrabold text-violet-950">{audioConsent ? "Opted in" : "Not included"}</div></div>\n            <div className="rounded-xl bg-violet-50 p-3"><div className="text-[10px] font-semibold text-violet-700">Audio review</div><div className="mt-1 text-lg font-extrabold text-violet-950">{audioConsent ? "Opted in" : "Not included"}</div></div>
+            <div className="rounded-xl bg-violet-50 p-3"><div className="text-[10px] font-semibold text-violet-700">Audio review</div><div className="mt-1 text-lg font-extrabold text-violet-950">{audioConsent ? "Opted in" : "Not included"}</div></div>
           </div>
           <div className="whitespace-pre-wrap rounded-2xl bg-slate-50 p-4 text-xs leading-6 text-slate-700">{report || (loading ? "Preparing your feedback..." : "No report available yet.")}</div>
           {savedSession && <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700"><CheckCircle2 size={15}/> Session saved to your practice history.</div>}
