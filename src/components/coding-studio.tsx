@@ -20,7 +20,7 @@ type Example = { input: string; output: string; explanation: string };
 type Problem = {
   id: string; title: string; difficulty: "Easy" | "Medium" | "Hard"; topic: string;
   tags: string[]; description: string; constraints: string[]; inputFormat: string;
-  outputFormat: string; examples: Example[]; starterCode: string;
+  outputFormat: string; examples: Example[]; starterCode: string; starterLanguage?: string;
 };
 type RunResult = {
   status: string; statusId: number; stdout: string; stderr: string;
@@ -63,7 +63,7 @@ function languageOf(name: string) {
 
 function starterForLanguage(name: string, problem?: Problem | null) {
   const lang = languageOf(name);
-  if (problem?.starterCode && (lang === "python" || problem.id.startsWith("ai-"))) return problem.starterCode;
+  if (problem?.starterCode && languageOf(problem.starterLanguage || "Python") === lang) return problem.starterCode;
   if (lang === "python") return "import sys\n\ndef solve():\n    data = sys.stdin.read().split()\n    # TODO: implement your solution\n    pass\n\nif __name__ == '__main__':\n    solve()\n";
   if (lang === "cpp") return "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n    // TODO: read input and implement your solution\n    return 0;\n}\n";
   if (lang === "c") return "#include <stdio.h>\n\nint main(void) {\n    // TODO: read input and implement your solution\n    return 0;\n}\n";
@@ -101,6 +101,7 @@ export default function CodingStudio({ user, initialRole, previousReviews, onSav
   const [topicFilter, setTopicFilter] = useState("All");
   const [code, setCode] = useState("");
   const [codeByLanguage, setCodeByLanguage] = useState<Record<string, string>>({});
+  const [playgroundCodeByLanguage, setPlaygroundCodeByLanguage] = useState<Record<string, string>>({});
   const [stdin, setStdin] = useState("");
   const [activeConsoleTab, setActiveConsoleTab] = useState<"output" | "tests" | "ai">("output");
   const [runResult, setRunResult] = useState<RunResult | null>(null);
@@ -226,10 +227,34 @@ export default function CodingStudio({ user, initialRole, previousReviews, onSav
     setMode(nextMode);
   };
 
+  const switchMode = (nextMode: "dsa" | "playground") => {
+    if (nextMode === mode) return;
+    const key = String(languageId ?? "");
+    if (mode === "dsa") {
+      if (key) setCodeByLanguage(previous => ({ ...previous, [key]: code }));
+      setCode(playgroundCodeByLanguage[key] || starterForLanguage(selectedLanguage?.name || "Python", null));
+      setStdin("");
+    } else {
+      if (key) setPlaygroundCodeByLanguage(previous => ({ ...previous, [key]: code }));
+      setCode(codeByLanguage[key] || starterForLanguage(selectedLanguage?.name || "Python", problem));
+      setStdin(problem?.examples?.[0]?.input || "");
+    }
+    setRunResult(null);
+    setJudgeResult(null);
+    setAiReview("");
+    setLiveNote("");
+    setMode(nextMode);
+  };
+
   const changeProblem = (nextProblem: Problem) => {
     setProblem(nextProblem);
     setCodeByLanguage({});
-    setCode(starterForLanguage(selectedLanguage?.name || "Python", nextProblem));
+    const preferredLanguage = nextProblem.starterLanguage
+      ? languages.find(item => languageOf(item.name) === languageOf(nextProblem.starterLanguage || ""))
+      : undefined;
+    const editorLanguage = preferredLanguage || selectedLanguage;
+    if (preferredLanguage) setLanguageId(preferredLanguage.id);
+    setCode(starterForLanguage(editorLanguage?.name || "Python", nextProblem));
     setStdin(nextProblem.examples?.[0]?.input || "");
     setRunResult(null);
     setJudgeResult(null);
@@ -242,12 +267,20 @@ export default function CodingStudio({ user, initialRole, previousReviews, onSav
   const changeLanguage = (nextId: number) => {
     const nextLanguage = languages.find(language => language.id === nextId);
     if (!nextLanguage) return;
-    if (languageId !== null) setCodeByLanguage(previous => ({ ...previous, [String(languageId)]: code }));
+    const oldKey = String(languageId ?? "");
+    const nextKey = String(nextId);
+    if (mode === "dsa") {
+      if (oldKey) setCodeByLanguage(previous => ({ ...previous, [oldKey]: code }));
+      setCode(codeByLanguage[nextKey] || starterForLanguage(nextLanguage.name, problem));
+    } else {
+      if (oldKey) setPlaygroundCodeByLanguage(previous => ({ ...previous, [oldKey]: code }));
+      setCode(playgroundCodeByLanguage[nextKey] || starterForLanguage(nextLanguage.name, null));
+    }
     setLanguageId(nextId);
-    setCode(codeByLanguage[String(nextId)] || starterForLanguage(nextLanguage.name, problem));
     setRunResult(null);
     setJudgeResult(null);
     setAiReview("");
+    setLiveNote("");
   };
 
   const runCode = async () => {
@@ -332,7 +365,26 @@ export default function CodingStudio({ user, initialRole, previousReviews, onSav
         });
       }
     } catch (caught) {
-      setAiReview(normaliseError(caught));
+      const message = normaliseError(caught);
+      setAiReview(message);
+      if (automatic && result) {
+        try {
+          await onSaveSubmission({
+            type: "dsa",
+            problemId: problem?.id || "",
+            problemTitle: problem?.title || "DSA practice",
+            language: selectedLanguage?.name || "",
+            accepted: result.accepted,
+            passedCount: result.passedCount,
+            totalTests: result.totalTests,
+            code,
+            feedback: message,
+            createdAt: new Date().toISOString(),
+          });
+        } catch {
+          setError("The attempt was judged, but its history could not be saved.");
+        }
+      }
     } finally {
       if (!automatic) setBusy(false);
     }
